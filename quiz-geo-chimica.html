@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geo-Chimica Quiz</title>
+<style>
+  :root {
+    --bg1:#0b1026; --bg2:#1b1147; --card:rgba(30,41,59,.85); --text:#f1f5f9; --muted:#94a3b8;
+    --geo:#38bdf8; --chem:#a78bfa; --ok:#22c55e; --ko:#ef4444; --gold:#fbbf24;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--text);
+    background:linear-gradient(135deg,var(--bg1),var(--bg2)); overflow-x:hidden;
+  }
+  /* bolle di sfondo */
+  .bubbles { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+  .bubbles span { position:absolute; bottom:-60px; border-radius:50%; background:rgba(167,139,250,.12); animation:rise linear infinite; }
+  @keyframes rise { to { transform:translateY(-115vh) scale(1.2); opacity:0; } }
+
+  .card {
+    position:relative; z-index:1; width:100%; max-width:520px; padding:26px; border-radius:20px;
+    background:var(--card); backdrop-filter:blur(10px); box-shadow:0 20px 50px rgba(0,0,0,.45);
+    animation:pop .45s cubic-bezier(.2,1.3,.4,1);
+  }
+  @keyframes pop { from { opacity:0; transform:translateY(20px) scale(.96); } to { opacity:1; transform:none; } }
+
+  /* MENU */
+  .menu { text-align:center; }
+  .logo { font-size:3.2rem; display:flex; justify-content:center; gap:10px; }
+  .logo span:nth-child(1) { animation:bob 2.4s ease-in-out infinite; }
+  .logo span:nth-child(2) { animation:bob 2.4s ease-in-out .5s infinite; }
+  @keyframes bob { 50% { transform:translateY(-10px) rotate(8deg); } }
+  h1 { margin:8px 0 4px; font-size:1.8rem; background:linear-gradient(90deg,var(--geo),var(--chem)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { color:var(--muted); margin:0 0 22px; font-size:.95rem; line-height:1.4; }
+  .howto { display:grid; gap:10px; margin-bottom:22px; text-align:left; }
+  .how { display:flex; gap:12px; align-items:center; padding:12px; border-radius:12px; background:rgba(255,255,255,.05); font-size:.9rem; }
+  .how b { display:inline-grid; place-items:center; width:30px; height:30px; flex:none; border-radius:50%; color:#0b1026; }
+  .how.g b { background:var(--geo); } .how.c b { background:var(--chem); }
+  .menu-btns { display:grid; gap:10px; }
+  .best { color:var(--gold); font-size:.85rem; margin-top:14px; min-height:1.2em; }
+
+  .btn {
+    font:inherit; font-weight:600; border:0; border-radius:12px; padding:14px; cursor:pointer; color:#0b1026;
+    background:linear-gradient(90deg,var(--geo),var(--chem)); transition:transform .15s, box-shadow .15s;
+  }
+  .btn:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(167,139,250,.35); }
+  .btn.ghost { background:rgba(255,255,255,.08); color:var(--text); }
+
+  /* GIOCO */
+  .top { display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:.85rem; margin-bottom:10px; }
+  .score-pill { color:var(--gold); font-weight:600; }
+  .bar { height:6px; background:rgba(255,255,255,.1); border-radius:3px; overflow:hidden; margin-bottom:14px; }
+  .bar div { height:100%; background:linear-gradient(90deg,var(--geo),var(--chem)); transition:width .5s ease; }
+
+  .flagbox { text-align:center; margin-bottom:6px; }
+  .flag { font-size:5rem; line-height:1; display:inline-block; animation:wave 2.5s ease-in-out infinite; transform-origin:20% 80%; filter:drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+  .flag.enter { animation:flagIn .6s cubic-bezier(.2,1.4,.4,1), wave 2.5s ease-in-out .6s infinite; }
+  @keyframes flagIn { from { transform:scale(0) rotate(-30deg); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes wave { 0%,100% { transform:rotate(-4deg); } 50% { transform:rotate(5deg); } }
+  .country { font-size:1.3rem; font-weight:700; margin-top:4px; }
+
+  .steps { display:flex; align-items:center; justify-content:center; gap:8px; margin:12px 0 16px; }
+  .step { display:flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; font-size:.78rem; font-weight:600; background:rgba(255,255,255,.06); color:var(--muted); transition:.3s; }
+  .step i { font-style:normal; display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:rgba(255,255,255,.12); font-size:.7rem; }
+  .step.active.g { background:rgba(56,189,248,.18); color:var(--geo); box-shadow:0 0 0 1px var(--geo); }
+  .step.active.c { background:rgba(167,139,250,.18); color:var(--chem); box-shadow:0 0 0 1px var(--chem); }
+  .step.active i { background:currentColor; color:#0b1026; }
+  .step.done { color:var(--ok); } .step.done i { background:var(--ok); color:#0b1026; }
+  .link { width:22px; height:2px; background:rgba(255,255,255,.2); border-radius:2px; }
+
+  .qwrap { animation:slide .4s ease; }
+  @keyframes slide { from { opacity:0; transform:translateX(30px); } to { opacity:1; transform:none; } }
+  .q { font-size:1.12rem; margin:0 0 16px; line-height:1.45; text-align:center; }
+
+  .opts { display:grid; gap:10px; }
+  .opt {
+    font:inherit; color:var(--text); text-align:left; padding:13px 15px; border-radius:12px; cursor:pointer;
+    background:rgba(255,255,255,.07); border:2px solid transparent; transition:.15s;
+    opacity:0; animation:optIn .35s ease forwards;
+  }
+  @keyframes optIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .opt:hover:not(:disabled) { border-color:var(--accent); transform:translateX(4px); }
+  .opt:disabled { cursor:default; }
+  .opt.ok { background:rgba(34,197,94,.2); border-color:var(--ok); animation:optIn .1s forwards, pulse .5s; }
+  .opt.ko { background:rgba(239,68,68,.2); border-color:var(--ko); animation:optIn .1s forwards, shake .4s; }
+  @keyframes pulse { 50% { transform:scale(1.04); } }
+  @keyframes shake { 20%,60% { transform:translateX(-7px); } 40%,80% { transform:translateX(7px); } }
+
+  .fb { margin-top:14px; font-size:.9rem; color:var(--muted); line-height:1.4; min-height:1.3em; animation:slide .3s ease; }
+  .next { width:100%; margin-top:14px; }
+  .hidden { display:none; }
+
+  /* FINALE */
+  .end { text-align:center; }
+  .trophy { font-size:4.5rem; animation:bob 1.8s ease-in-out infinite; }
+  .big { font-size:3rem; font-weight:800; margin:6px 0; background:linear-gradient(90deg,var(--geo),var(--chem)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .flags-row { font-size:1.6rem; margin:10px 0 20px; letter-spacing:4px; }
+
+  /* coriandoli */
+  .confetti { position:fixed; top:-20px; width:9px; height:14px; z-index:5; pointer-events:none; animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(720deg); opacity:.8; } }
+</style>
+</head>
+<body>
+<div class="bubbles" id="bubbles"></div>
+<div class="card" id="app"></div>
+
+<script>
+const QUESTIONS = [
+  { country:"Italia", flag:"🇮🇹",
+    capital:{ answer:"Roma", wrong:["Milano","Napoli","Firenze"] },
+    chem:{ q:"Il torinese Amedeo Avogadro dà il nome a una costante fondamentale. Quanto vale circa?",
+           answer:"6,022 × 10²³ mol⁻¹", wrong:["3,14 × 10⁸ mol⁻¹","9,81 × 10² mol⁻¹","1,602 × 10⁻¹⁹ mol⁻¹"],
+           note:"Il numero di Avogadro indica quante particelle ci sono in una mole." } },
+  { country:"Regno Unito", flag:"🇬🇧", sr:true,
+    capital:{ answer:"Londra", wrong:["Edimburgo","Cardiff","Manchester"] },
+    chem:{ q:"Lo stronzio (Sr) prende il nome dal villaggio scozzese di Strontian. Che colore dà alla fiamma, ad esempio nei fuochi d'artificio?",
+           answer:"Rosso carminio", wrong:["Verde","Giallo","Violetto"],
+           note:"I sali di stronzio sono usati per i rossi dei fuochi d'artificio e dei razzi di segnalazione." } },
+  { country:"Polonia", flag:"🇵🇱",
+    capital:{ answer:"Varsavia", wrong:["Cracovia","Danzica","Praga"] },
+    chem:{ q:"Marie Curie, nata a Varsavia, chiamò un elemento in onore della sua patria. Quale?",
+           answer:"Polonio", wrong:["Francio","Germanio","Rutenio"],
+           note:"Il polonio (Po, Z = 84) fu scoperto nel 1898 da Marie e Pierre Curie." } },
+  { country:"Francia", flag:"🇫🇷",
+    capital:{ answer:"Parigi", wrong:["Lione","Marsiglia","Bruxelles"] },
+    chem:{ q:"Il francio (Fr) è un metallo alcalino che prende il nome dalla Francia. Qual è il suo numero atomico?",
+           answer:"87", wrong:["55","38","79"],
+           note:"Il francio è estremamente raro e radioattivo: l'elemento naturale più instabile." } },
+  { country:"Germania", flag:"🇩🇪",
+    capital:{ answer:"Berlino", wrong:["Monaco di Baviera","Amburgo","Vienna"] },
+    chem:{ q:"Il germanio, che prende il nome dalla Germania, qual è il suo simbolo chimico?",
+           answer:"Ge", wrong:["Gm","Ga","Gd"],
+           note:"Mendeleev lo aveva previsto come «eka-silicio» prima della sua scoperta nel 1886." } },
+  { country:"Giappone", flag:"🇯🇵",
+    capital:{ answer:"Tokyo", wrong:["Kyoto","Osaka","Seul"] },
+    chem:{ q:"Il nihonio (Nh) è il primo elemento scoperto in un paese asiatico. Qual è il suo numero atomico?",
+           answer:"113", wrong:["118","92","101"],
+           note:"«Nihon» significa «Giappone» in giapponese. Fu scoperto al RIKEN." } },
+  { country:"Svezia", flag:"🇸🇪",
+    capital:{ answer:"Stoccolma", wrong:["Oslo","Göteborg","Helsinki"] },
+    chem:{ q:"Quattro elementi prendono il nome dal villaggio svedese di Ytterby. Quale di questi NON è uno di loro?",
+           answer:"Ferro", wrong:["Terbio","Erbio","Itterbio"],
+           note:"Ytterby ha dato il nome a ittrio, itterbio, terbio ed erbio." } },
+  { country:"Ucraina", flag:"🇺🇦", sr:true,
+    capital:{ answer:"Kyiv", wrong:["Leopoli","Odessa","Minsk"] },
+    chem:{ q:"Lo stronzio-90 è uno dei radioisotopi rilasciati dal disastro di Chernobyl. A quale gruppo della tavola periodica appartiene lo stronzio?",
+           answer:"Gruppo 2 (alcalino-terrosi)", wrong:["Gruppo 1 (alcalini)","Gruppo 17 (alogeni)","Gruppo 18 (gas nobili)"],
+           note:"Come il calcio, lo stronzio tende a depositarsi nelle ossa, per questo lo Sr-90 è pericoloso." } },
+
+  { country:"Russia", flag:"🇷🇺",
+    capital:{ answer:"Mosca", wrong:["San Pietroburgo","Novosibirsk","Kazan"] },
+    chem:{ q:"Il russo Dmitrij Mendeleev creò la tavola periodica. In base a cosa ordinò gli elementi nella versione originale?",
+           answer:"Peso atomico crescente", wrong:["Numero atomico crescente","Colore","Data di scoperta"],
+           note:"Oggi la tavola è ordinata per numero atomico, ma Mendeleev usò il peso atomico e lasciò spazi per elementi ancora ignoti." } },
+  { country:"Spagna", flag:"🇪🇸",
+    capital:{ answer:"Madrid", wrong:["Barcellona","Siviglia","Lisbona"] },
+    chem:{ q:"Il tungsteno (W) fu isolato in Spagna dai fratelli Elhuyar nel 1783. Cosa lo rende speciale?",
+           answer:"Ha il punto di fusione più alto tra i metalli", wrong:["È liquido a temperatura ambiente","È il metallo più leggero","Si accende a contatto con l'acqua"],
+           note:"Fonde a circa 3422 °C. Il simbolo W deriva da «wolfram»." } },
+  { country:"Svizzera", flag:"🇨🇭",
+    capital:{ answer:"Berna", wrong:["Zurigo","Ginevra","Basilea"] },
+    chem:{ q:"Nel 1869 il medico svizzero Friedrich Miescher isolò per la prima volta la «nucleina». Di quale molecola si tratta?",
+           answer:"DNA", wrong:["Insulina","Emoglobina","Cheratina"],
+           note:"Miescher la estrasse dai globuli bianchi del pus delle bende chirurgiche." } },
+  { country:"Danimarca", flag:"🇩🇰",
+    capital:{ answer:"Copenaghen", wrong:["Aarhus","Odense","Malmö"] },
+    chem:{ q:"L'afnio (Hf) prende il nome dall'antico nome latino della capitale danese. Qual è il suo numero atomico?",
+           answer:"72", wrong:["71","73","82"],
+           note:"Fu scoperto nel 1923 a Copenaghen («Hafnia»), nell'istituto di Niels Bohr." } },
+  { country:"Cile", flag:"🇨🇱",
+    capital:{ answer:"Santiago", wrong:["Valparaíso","Lima","Buenos Aires"] },
+    chem:{ q:"Il Cile, con il deserto di Atacama, è tra i maggiori produttori di quale metallo alcalino usato nelle batterie agli ioni?",
+           answer:"Litio", wrong:["Sodio","Potassio","Cesio"],
+           note:"Il litio viene estratto dalle salamoie sotto i grandi saline del deserto di Atacama." } },
+  { country:"Australia", flag:"🇦🇺",
+    capital:{ answer:"Canberra", wrong:["Sydney","Melbourne","Perth"] },
+    chem:{ q:"L'Australia è tra i maggiori produttori di bauxite. Quale metallo si ricava da questo minerale?",
+           answer:"Alluminio", wrong:["Rame","Ferro","Titanio"],
+           note:"L'alluminio si ottiene dalla bauxite con il processo Bayer e poi per elettrolisi." } },
+  { country:"Cina", flag:"🇨🇳",
+    capital:{ answer:"Pechino", wrong:["Shanghai","Hong Kong","Nanchino"] },
+    chem:{ q:"La Cina produce la maggior parte delle terre rare. Quale di questi è una terra rara?",
+           answer:"Neodimio", wrong:["Ferro","Rame","Zolfo"],
+           note:"Il neodimio serve per i magneti più potenti, usati in cuffie, motori elettrici e turbine eoliche." } },
+  { country:"Brasile", flag:"🇧🇷",
+    capital:{ answer:"Brasilia", wrong:["Rio de Janeiro","San Paolo","Salvador"] },
+    chem:{ q:"Il Brasile produce la gran parte del niobio mondiale. Qual è il suo simbolo chimico?",
+           answer:"Nb", wrong:["Ni","No","Nd"],
+           note:"Il niobio rende gli acciai più resistenti e si usa nei magneti superconduttori." } },
+  { country:"India", flag:"🇮🇳",
+    capital:{ answer:"Nuova Delhi", wrong:["Mumbai","Calcutta","Bangalore"] },
+    chem:{ q:"La colonna di ferro di Delhi, vecchia di circa 1600 anni, resiste bene alla corrosione. Che cos'è la ruggine comune?",
+           answer:"Ossido di ferro idrato", wrong:["Carbonato di calcio","Solfuro di zinco","Cloruro di sodio"],
+           note:"La colonna deve la sua resistenza a una sottile pellicola protettiva ricca di fosforo." } },
+  { country:"Messico", flag:"🇲🇽",
+    capital:{ answer:"Città del Messico", wrong:["Guadalajara","Monterrey","Cancún"] },
+    chem:{ q:"Il vanadio fu scoperto in Messico nel 1801 da Andrés Manuel del Río. Qual è il suo numero atomico?",
+           answer:"23", wrong:["25","27","41"],
+           note:"Il nome definitivo viene da Vanadis, dea nordica della bellezza." } },
+  { country:"Egitto", flag:"🇪🇬",
+    capital:{ answer:"Il Cairo", wrong:["Alessandria","Luxor","Giza"] },
+    chem:{ q:"Si dice che la parola «chimica» derivi dall'antico nome dell'Egitto, «Khemet». Che cosa significa?",
+           answer:"Terra nera", wrong:["Terra rossa","Fiume sacro","Dono del sole"],
+           note:"Era la terra nera e fertile lungo il Nilo, contrapposta al deserto rosso." } },
+  { country:"Canada", flag:"🇨🇦",
+    capital:{ answer:"Ottawa", wrong:["Toronto","Montréal","Vancouver"] },
+    chem:{ q:"Il Canada, con la miniera di Sudbury, è uno dei maggiori produttori di nichel. Qual è il suo simbolo chimico?",
+           answer:"Ni", wrong:["N","Nk","Na"],
+           note:"Il nichel si usa in leghe, monete e batterie." } },
+  { country:"Stati Uniti", flag:"🇺🇸",
+    capital:{ answer:"Washington D.C.", wrong:["New York","Los Angeles","Filadelfia"] },
+    chem:{ q:"L'americio, sintetizzato negli Stati Uniti nel 1944, si trova in molti rilevatori di fumo. Qual è il suo numero atomico?",
+           answer:"95", wrong:["92","94","96"],
+           note:"L'americio-241 ionizza l'aria nel rilevatore: il fumo disturba la corrente e fa scattare l'allarme." } }
+];
+
+const ROUND_COUNTRIES = 5; // 5 paesi × 2 domande = 10 domande a partita
+
+const app = document.getElementById("app");
+let order, idx, stage, score, firstRender;
+
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const getBest = () => { try { return +localStorage.getItem("geochem-best-10") || 0; } catch(e) { return 0; } };
+const setBest = v => { try { localStorage.setItem("geochem-best-10", v); } catch(e) {} };
+
+/* bolle di sfondo */
+(function(){
+  const b = document.getElementById("bubbles");
+  for (let i=0;i<18;i++){
+    const s = document.createElement("span");
+    const size = 14 + Math.random()*50;
+    s.style.cssText = `left:${Math.random()*100}%;width:${size}px;height:${size}px;animation-duration:${8+Math.random()*12}s;animation-delay:${-Math.random()*15}s`;
+    b.appendChild(s);
+  }
+})();
+
+/* MENU */
+function menu() {
+  const best = getBest();
+  const total = ROUND_COUNTRIES * 2;
+  app.innerHTML = `
+    <div class="menu">
+      <div class="logo"><span>🌍</span><span>⚗️</span></div>
+      <h1>Geo-Chimica Quiz</h1>
+      <p class="sub">Per ogni paese: prima la capitale, poi una domanda di chimica collegata a quel paese.</p>
+      <div class="howto">
+        <div class="how g"><b>1</b><span><strong>Parte 1 · Geografia</strong><br>Indovina la capitale del paese.</span></div>
+        <div class="how c"><b>2</b><span><strong>Parte 2 · Chimica</strong><br>Una curiosità sugli elementi legata allo stesso paese.</span></div>
+      </div>
+      <div class="menu-btns">
+        <button class="btn" id="play">▶ Inizia il quiz</button>
+        <button class="btn ghost" id="info">🌐 ${total} domande a partita · ${QUESTIONS.length} paesi possibili</button>
+      </div>
+      <div class="best">${best ? "🏆 Miglior punteggio: " + best + " / " + total : "Nessun record ancora: sarai il primo!"}</div>
+    </div>`;
+  document.getElementById("play").onclick = start;
+  document.getElementById("info").onclick = showFlags;
+}
+
+function showFlags() {
+  app.innerHTML = `
+    <div class="end">
+      <h1>I paesi del quiz</h1>
+      <p class="sub">Riconosci le bandiere?</p>
+      <div class="flags-row">${QUESTIONS.map(q => q.flag).join(" ")}</div>
+      <button class="btn" id="back" style="width:100%">← Torna al menu</button>
+    </div>`;
+  document.getElementById("back").onclick = menu;
+}
+
+function start() {
+  // ogni partita: 5 paesi a caso, con almeno un paese a tema stronzio
+  const sr = shuffle(QUESTIONS.filter(q => q.sr))[0];
+  const rest = shuffle(QUESTIONS.filter(q => q !== sr)).slice(0, ROUND_COUNTRIES - 1);
+  order = shuffle([sr, ...rest]);
+  idx = 0; stage = "capital"; score = 0; firstRender = true;
+  render();
+}
+
+/* SCHERMATA DOMANDA */
+function render() {
+  if (idx >= order.length) return end();
+  const item = order[idx];
+  const isCapital = stage === "capital";
+  const data = isCapital ? item.capital : item.chem;
+  const text = isCapital ? `Qual è la capitale di <b>${item.country}</b>?` : data.q;
+  const total = order.length * 2;
+  const done = idx * 2 + (isCapital ? 0 : 1);
+  const newCountry = isCapital;
+
+  app.style.animation = "none"; void app.offsetWidth; app.style.animation = "";
+  app.innerHTML = `
+    <div class="top">
+      <span>Paese ${idx + 1} di ${order.length}</span>
+      <span class="score-pill">⭐ ${score}</span>
+      <button class="btn ghost" id="quit" style="padding:4px 10px;font-size:.75rem">Menu</button>
+    </div>
+    <div class="bar"><div style="width:${(done/total)*100}%"></div></div>
+
+    <div class="flagbox">
+      <div class="flag ${newCountry ? "enter" : ""}">${item.flag}</div>
+      <div class="country">${item.country}</div>
+    </div>
+
+    <div class="steps">
+      <div class="step g ${isCapital ? "active" : "done"}"><i>${isCapital ? "1" : "✓"}</i>Geografia</div>
+      <div class="link"></div>
+      <div class="step c ${isCapital ? "" : "active"}"><i>2</i>Chimica</div>
+    </div>
+
+    <div class="qwrap">
+      <p class="q">${text}</p>
+      <div class="opts" id="opts"></div>
+      <div class="fb" id="fb"></div>
+      <button class="btn next hidden" id="next">${isCapital ? "Vai alla Parte 2 · Chimica →" : (idx + 1 < order.length ? "Prossimo paese →" : "Vedi il risultato 🏁")}</button>
+    </div>`;
+
+  document.getElementById("quit").onclick = menu;
+  const opts = document.getElementById("opts");
+  const accent = isCapital ? "var(--geo)" : "var(--chem)";
+  shuffle([data.answer, ...data.wrong]).forEach((o, i) => {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.textContent = o;
+    b.style.animationDelay = (i * 0.07) + "s";
+    b.style.setProperty("--accent", accent);
+    b.onclick = () => answer(b, o === data.answer, data, isCapital);
+    opts.appendChild(b);
+  });
+}
+
+function answer(btn, correct, data, isCapital) {
+  document.querySelectorAll("#opts .opt").forEach(b => {
+    b.disabled = true;
+    if (b.textContent === data.answer) b.classList.add("ok");
+  });
+  if (correct) { score++; miniConfetti(btn); } else btn.classList.add("ko");
+  const fb = document.getElementById("fb");
+  fb.textContent = (correct ? "✅ Corretto! " : `❌ Sbagliato. Risposta giusta: ${data.answer}. `) + (!isCapital && data.note ? data.note : "");
+  const next = document.getElementById("next");
+  next.classList.remove("hidden");
+  next.onclick = () => {
+    if (stage === "capital") stage = "chem"; else { stage = "capital"; idx++; }
+    render();
+  };
+}
+
+/* FINALE */
+function end() {
+  const total = order.length * 2;
+  const pct = Math.round(score / total * 100);
+  const best = getBest();
+  const record = score > best;
+  if (record) setBest(score);
+  const msg = pct === 100 ? "Perfetto! Sei un genio! 🏆" : pct >= 70 ? "Ottimo lavoro! 🎉" : pct >= 40 ? "Non male, riprova! 💪" : "Studia ancora un po'! 📚";
+  app.innerHTML = `
+    <div class="end">
+      <div class="trophy">${pct >= 70 ? "🏆" : "📚"}</div>
+      <h1>Risultato finale</h1>
+      <div class="big">${score} / ${total}</div>
+      <p class="sub">${msg}${record ? "<br>🎊 Nuovo record personale!" : ""}</p>
+      <div class="flags-row">${order.map(q => q.flag).join(" ")}</div>
+      <div class="menu-btns">
+        <button class="btn" id="again">🔁 Gioca ancora</button>
+        <button class="btn ghost" id="home">🏠 Menu</button>
+      </div>
+    </div>`;
+  document.getElementById("again").onclick = start;
+  document.getElementById("home").onclick = menu;
+  if (pct >= 70) bigConfetti();
+}
+
+/* coriandoli */
+function confetti(n, x, y, spread) {
+  const colors = ["#38bdf8","#a78bfa","#fbbf24","#22c55e","#f472b6"];
+  for (let i=0;i<n;i++){
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.left = (x !== undefined ? x + (Math.random()-.5)*spread : Math.random()*100) + (x !== undefined ? "px" : "%");
+    if (y !== undefined) c.style.top = y + "px";
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = (1.2 + Math.random()*1.8) + "s";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 3200);
+  }
+}
+const miniConfetti = el => { const r = el.getBoundingClientRect(); confetti(14, r.left + r.width/2, r.top, 80); };
+const bigConfetti = () => confetti(80);
+
+menu();
+</script>
+</body>
+</html>
